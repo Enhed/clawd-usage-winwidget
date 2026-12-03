@@ -27,7 +27,8 @@ are doing.
 ## Install
 
 Requirements: Windows 10/11 and [Claude Code](https://docs.claude.com/en/docs/claude-code)
-installed and logged in (`claude` on `PATH`).
+installed (`claude` on `PATH`). If Claude Code needs authentication, click **Sign in**
+in the widget to run `claude auth login`. The widget refreshes usage when the command ends.
 
 ```powershell
 git clone https://github.com/Enhed/clawd-usage-winwidget.git

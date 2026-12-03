@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.3
+
+- Show `/usage` errors in the widget and tray, and add a button to sign in to Claude Code. ([37fee4d](https://github.com/Enhed/clawd-usage-winwidget/commit/37fee4d8387d94ebb8a993b3cd7d1912077b61f3))
+- Show sign-in errors after a previously successful usage check or a CLI warning, and refresh usage after the sign-in command exits. ([7972ae9](https://github.com/Enhed/clawd-usage-winwidget/commit/7972ae9c2827df3f325052ad4750e3f4b2dc8ff0))
+
 ## 1.20.2
 
 - Fix the reset time shown in the tray tooltip when clock times are enabled. Preserve local reset times reported by Claude Code so the hour and day display correctly. ([bfdb9bc](https://github.com/Enhed/clawd-usage-winwidget/commit/bfdb9bc9903fcd3b03bacdbb3a506d55afe6d1e3))

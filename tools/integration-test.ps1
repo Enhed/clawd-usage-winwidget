@@ -31,6 +31,7 @@ function Read-Function([string]$file, [string]$name) {
 . (Read-Function 'lib\usage.ps1' 'Get-Limits')
 . (Read-Function 'lib\usage.ps1' 'Parse-Period')
 . (Read-Function 'lib\usage.ps1' 'Parse-ResetStamp')
+. (Read-Function 'lib\usage.ps1' 'Read-SharedText')
 . (Read-Function 'lib\usage.ps1' 'Collect-UsageProbe')
 . (Read-Function 'lib\format.ps1' 'Get-Level')
 . (Read-Function 'lib\format.ps1' 'Format-ResetClock')
@@ -68,6 +69,7 @@ function Get-Date { return $script:FixedNow }
 $script:Samples = New-Object System.Collections.ArrayList
 function Add-UsageSample($u) { [void]$script:Samples.Add($u) }
 $script:UsageFile = [System.IO.Path]::GetTempFileName()
+$script:UsageErrFile = "$script:UsageFile.stderr"
 try {
     $fixture = @'
 Current session: 37% resets Oct 28, 7:30am
@@ -109,8 +111,61 @@ Last 24h: 24 requests, 3 sessions
     Check 'Format-ResetClock formats later day' ((Format-ResetClock (Parse-ResetStamp 'Oct 31, 6am')) -eq 'Sat 06:00')
     $script:Cfg.language = 'es'
     Check 'Format-ResetClock Spanish tomorrow' ((Format-ResetClock $stamp) -eq 'mañana 14:29')
+
+    $script:Cfg.language = 'en'
+    $script:UsageError = $null
+    $script:UsageLoginError = $false
+    $costFixture = "Estimated cost:        `$0.0000`r`nUsage:                 0 input, 0 output"
+    [System.IO.File]::WriteAllText($script:UsageFile, $costFixture,
+        (New-Object System.Text.UTF8Encoding $false))
+    $script:UsageProc = [pscustomobject]@{ HasExited = $true }
+    Collect-UsageProbe
+    Check 'cost-only usage output sets UsageError' ($script:UsageError -eq (T 'err.usageCost'))
+    Check 'cost-only usage output sets UsageLoginError' ($script:UsageLoginError -eq $true)
+    Check 'logout removes the previously displayed limits' ($null -eq $script:Usage)
+    Check 'logout preserves the last successful sample' ($script:Samples.Count -eq 1 -and
+        $script:Samples[0].session -eq 37 -and $script:UsageAt -eq $script:FixedNow)
+
+    $authLine = 'Not logged in. Please run /login.'
+    $warning = 'Warning: startup notice'
+    foreach ($stream in @('stderr', 'stdout')) {
+        $stdout = ''
+        $stderr = $warning
+        if ($stream -eq 'stderr') { $stderr += [Environment]::NewLine + $authLine }
+        else { $stdout = $warning + [Environment]::NewLine + $authLine }
+        [System.IO.File]::WriteAllText($script:UsageFile, $stdout)
+        [System.IO.File]::WriteAllText($script:UsageErrFile, $stderr)
+        $script:UsageProc = [pscustomobject]@{ HasExited = $true }
+        Collect-UsageProbe
+        Check "$stream auth failure sets UsageLoginError" $script:UsageLoginError
+        Check "$stream auth failure takes priority over warnings" ($script:UsageError -eq $authLine)
+    }
+
+    [System.IO.File]::WriteAllText($script:UsageFile, $costFixture)
+    [System.IO.File]::WriteAllText($script:UsageErrFile, $warning)
+    $script:UsageProc = [pscustomobject]@{ HasExited = $true }
+    Collect-UsageProbe
+    Check 'warning does not hide cost-only login failure' ($script:UsageLoginError -and
+        $script:UsageError -eq (T 'err.usageCost'))
+
+    $networkError = 'Error: could not connect'
+    [System.IO.File]::WriteAllText($script:UsageErrFile, $networkError)
+    $script:UsageProc = [pscustomobject]@{ HasExited = $true }
+    Collect-UsageProbe
+    Check 'cost summary does not mask an explicit non-auth error' (-not $script:UsageLoginError -and
+        $script:UsageError -eq $networkError)
+
+    [System.IO.File]::WriteAllText($script:UsageErrFile, $warning)
+    [System.IO.File]::WriteAllText($script:UsageFile, $fixture,
+        (New-Object System.Text.UTF8Encoding $false))
+    $script:UsageProc = [pscustomobject]@{ HasExited = $true }
+    Collect-UsageProbe
+    Check 'valid usage output clears UsageError' ($null -eq $script:UsageError)
+    Check 'valid usage output clears UsageLoginError' ($script:UsageLoginError -eq $false)
+    Check 'valid usage output restores the displayed limits' ($script:Usage.session -eq 37 -and
+        $script:Usage.week -eq 68)
 } finally {
-    Remove-Item -LiteralPath $script:UsageFile -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $script:UsageFile, $script:UsageErrFile -Force -ErrorAction SilentlyContinue
     Remove-Item Function:\Get-Date
 }
 'PASS  mock CLI response, reset stamps and daily/seven-day stats'

@@ -85,8 +85,20 @@
                 Background="#FF4ADE80" Width="0"/>
       </Border>
 
-      <TextBlock x:Name="LineReset" Text="loading..." FontFamily="Segoe UI" FontSize="11"
-                 Foreground="#FFD4D4D8" Margin="0,0,0,9"/>
+      <Grid Margin="0,0,0,9">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="LineReset" Text="loading..." FontFamily="Segoe UI" FontSize="11"
+                   Foreground="#FFD4D4D8" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        <Border x:Name="BtnLogin" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center"
+                CornerRadius="4" Background="#1FFFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1"
+                Padding="6,1" Margin="6,0,0,0" Cursor="Hand">
+          <TextBlock x:Name="BtnLoginText" Text="Sign in" FontFamily="Segoe UI"
+                     FontSize="9.5" FontWeight="SemiBold" Foreground="#FFD4D4D8"/>
+        </Border>
+      </Grid>
 
       <Grid Margin="0,0,0,4">
         <TextBlock x:Name="LblWeek" Text="WEEK" FontFamily="Segoe UI" FontSize="9" FontWeight="SemiBold"

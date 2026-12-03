@@ -47,8 +47,8 @@ public static class CuwUnelevated {
     }
 
     // Started suspended, so the Process object holds a handle before it can end
-    // (its exit code stays readable), then let go. Hidden console window.
-    public static Process Start(string cmdLine, string dir) {
+    // (its exit code stays readable), then let go. Hidden console window by default.
+    public static Process Start(string cmdLine, string dir, bool showWindow = false) {
         int pid;
         GetWindowThreadProcessId(GetShellWindow(), out pid);
         if (pid == 0) throw new Exception("no desktop shell to take the user's rights from");
@@ -63,7 +63,8 @@ public static class CuwUnelevated {
             if (!DuplicateTokenEx(token, 0x02000000, IntPtr.Zero, 2, 1, out dup)) throw Fail("DuplicateTokenEx");
             STARTUPINFO si = new STARTUPINFO();
             si.cb = Marshal.SizeOf(si);
-            si.dwFlags = 1;                                             // STARTF_USESHOWWINDOW, SW_HIDE
+            si.dwFlags = 1;                                             // STARTF_USESHOWWINDOW
+            si.wShowWindow = (short)(showWindow ? 5 : 0);               // SW_SHOW : SW_HIDE
             PROCESS_INFORMATION pi;
             // CREATE_SUSPENDED | CREATE_NEW_CONSOLE
             if (!CreateProcessWithTokenW(dup, 0, null, new StringBuilder(cmdLine), 0x14, IntPtr.Zero, dir, ref si, out pi))
@@ -123,4 +124,23 @@ function Start-JobProcess([string]$exe, [string[]]$argv, [string]$dir, [string]$
     $ps = Join-Path $PSHOME 'powershell.exe'
     try { return [CuwUnelevated]::Start("`"$ps`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$run`"", $dir) }
     catch { Remove-Item -LiteralPath $run -Force -ErrorAction SilentlyContinue; throw }
+}
+
+# Interactive console commands (such as `claude auth login`) need a visible window
+# and, when elevated with jobsNoAdmin, must run under the desktop user's token.
+function Start-VisibleUserProcess([string]$exe, [string[]]$argv, [string]$dir) {
+    if (-not (Test-JobsNoAdmin)) {
+        $splat = @{ FilePath = $exe; WorkingDirectory = $dir; PassThru = $true; ErrorAction = 'Stop' }
+        if ($argv) { $splat.ArgumentList = $argv }
+        $p = Start-Process @splat
+        [void]$p.Handle
+        return $p
+    }
+    $cmdLine = "`"$exe`""
+    if ($argv) {
+        $quoted = foreach ($a in $argv) { if ($a -match '\s') { "`"$a`"" } else { $a } }
+        $cmdLine += ' ' + ($quoted -join ' ')
+    }
+    Initialize-Launch
+    return [CuwUnelevated]::Start($cmdLine, $dir, $true)
 }
