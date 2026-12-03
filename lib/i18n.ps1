@@ -8,6 +8,10 @@ $Languages = [ordered]@{ en = 'English'; ru = 'Русский'; fr = 'Français'
 $Strings = @{
   en = @{
     'err.noClaude'   = 'Claude Code (claude) was not found. Install it: irm https://claude.ai/install.ps1 | iex'
+    'err.usageCost'  = 'not logged in'
+    'err.usageExit'  = 'claude exited with code {0}'
+    'tip.login'      = 'Click to run claude auth login'
+    'btn.login'      = 'Sign in'
 
     'ui.details'     = 'Details'
     'ui.hide'        = 'Minimize to tray'
@@ -507,6 +511,10 @@ $Strings = @{
 
   ru = @{
     'err.noClaude'   = 'Не найден Claude Code (claude). Установи: irm https://claude.ai/install.ps1 | iex'
+    'err.usageCost'  = 'нет входа'
+    'err.usageExit'  = 'claude завершился с кодом {0}'
+    'tip.login'      = 'Нажми, чтобы запустить claude auth login'
+    'btn.login'      = 'Войти'
 
     'ui.details'     = 'Подробности'
     'ui.hide'        = 'Свернуть в трей'
@@ -1033,6 +1041,10 @@ $Strings = @{
 
   fr = @{
     'err.noClaude'   = 'Claude Code (claude) est introuvable. Installez-le : irm https://claude.ai/install.ps1 | iex'
+    'err.usageCost'  = 'non connecté'
+    'err.usageExit'  = 'claude a quitté avec le code {0}'
+    'tip.login'      = 'Cliquer pour lancer claude auth login'
+    'btn.login'      = 'Connexion'
 
     'ui.details'     = 'Détails'
     'ui.hide'        = 'Réduire dans la zone de notification'
@@ -1559,6 +1571,10 @@ $Strings = @{
 
   'pt-BR' = @{
     'err.noClaude'   = 'Claude Code (claude) não encontrado. Instale: irm https://claude.ai/install.ps1 | iex'
+    'err.usageCost'  = 'sem login'
+    'err.usageExit'  = 'claude encerrou com código {0}'
+    'tip.login'      = 'Clique para executar claude auth login'
+    'btn.login'      = 'Entrar'
 
     'ui.details'     = 'Detalhes'
     'ui.hide'        = 'Minimizar para a bandeja'
@@ -2084,6 +2100,10 @@ $Strings = @{
   }
   es = @{
     'err.noClaude'   = 'No se encontró Claude Code (claude). Instálalo: irm https://claude.ai/install.ps1 | iex'
+    'err.usageCost'  = 'sin sesión'
+    'err.usageExit'  = 'claude terminó con código {0}'
+    'tip.login'      = 'Haz clic para ejecutar claude auth login'
+    'btn.login'      = 'Iniciar sesión'
 
     'ui.details'     = 'Detalles'
     'ui.hide'        = 'Minimizar a la bandeja'

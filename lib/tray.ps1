@@ -45,6 +45,7 @@ function Stop-Widget {
         Save-Config $script:Cfg
     } catch {}
     try { Remove-Item $script:UsageFile -ErrorAction Stop } catch {}
+    try { Remove-Item $script:UsageErrFile -ErrorAction Stop } catch {}
     try { Remove-Item $script:AuthFile -ErrorAction Stop } catch {}
     $notify.Visible = $false
     $notify.Dispose()

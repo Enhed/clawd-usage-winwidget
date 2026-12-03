@@ -11,10 +11,14 @@ try { $script:ClaudeExe = (Get-Command claude -ErrorAction Stop).Source } catch 
     exit 1
 }
 
-$script:UsageProc = $null
-$script:UsageFile = Join-Path $env:TEMP "cuw-usage-$PID.txt"
-$script:Usage     = $null
-$script:UsageAt   = [datetime]::MinValue
+$script:UsageProc       = $null
+$script:UsageFile       = Join-Path $env:TEMP "cuw-usage-$PID.txt"
+$script:UsageErrFile    = Join-Path $env:TEMP "cuw-usage-err-$PID.txt"
+$script:Usage           = $null
+$script:UsageAt         = [datetime]::MinValue
+$script:UsageError      = $null
+$script:UsageLoginError = $false
+$script:LoginProc       = $null
 
 $script:UsageTry  = [datetime]::MinValue
 
@@ -24,9 +28,22 @@ function Start-UsageProbe {
     try {
         $script:UsageProc = Start-Process -FilePath $script:ClaudeExe `
             -ArgumentList '-p','/usage','--output-format','text','--no-session-persistence' `
-            -RedirectStandardOutput $script:UsageFile -NoNewWindow -PassThru
+            -RedirectStandardOutput $script:UsageFile -RedirectStandardError $script:UsageErrFile `
+            -NoNewWindow -PassThru
     } catch {
-        $script:UsageProc = $null
+        $script:UsageProc       = $null
+        $script:UsageError      = $_.Exception.Message
+        $script:UsageLoginError = $false
+    }
+}
+
+function Start-ClaudeLogin {
+    if ($script:LoginProc -and -not $script:LoginProc.HasExited) { return }
+    try {
+        $script:LoginProc = Start-VisibleUserProcess $script:ClaudeExe @('auth', 'login') $script:Root
+    } catch {
+        $script:LoginProc  = $null
+        $script:UsageError = $_.Exception.Message
     }
 }
 
@@ -84,13 +101,29 @@ function Parse-Period([string]$text, [string]$label) {
     return @{ requests = [int]$m.Groups[1].Value; sessions = [int]$m.Groups[2].Value; lines = $lines }
 }
 
+function Read-SharedText([string]$path) {
+    if (-not $path -or -not (Test-Path $path)) { return '' }
+    $fs = $null
+    $sr = $null
+    try {
+        $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+        return $sr.ReadToEnd()
+    } catch {
+        return ''
+    } finally {
+        if ($sr) { $sr.Dispose() }
+        elseif ($fs) { $fs.Dispose() }
+    }
+}
+
 function Collect-UsageProbe {
     if (-not $script:UsageProc -or -not $script:UsageProc.HasExited) { return }
+    $proc = $script:UsageProc
     $script:UsageProc = $null
-    if (-not (Test-Path $script:UsageFile)) { return }
-    try {
-        $text = [System.IO.File]::ReadAllText($script:UsageFile, [System.Text.Encoding]::UTF8)
-    } catch { return }
+
+    $text    = Read-SharedText $script:UsageFile
+    $errText = Read-SharedText $script:UsageErrFile
 
     $u = @{
         session = $null; week = $null; fable = $null
@@ -119,9 +152,36 @@ function Collect-UsageProbe {
     $u.week7 = Parse-Period $text 'Last 7d'
 
     if ($null -ne $u.session -or $null -ne $u.week) {
-        $script:Usage   = $u
-        $script:UsageAt = Get-Date
+        $script:Usage           = $u
+        $script:UsageAt         = Get-Date
+        $script:UsageError      = $null
+        $script:UsageLoginError = $false
         Add-UsageSample $u
+        return
+    }
+
+    $errLine = @($errText -split '\r?\n' | ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -and $_ -notmatch '^Warning:\s*no stdin data received' }) | Select-Object -First 1
+    $outLine = @($text -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) | Select-Object -First 1
+    $exitCode = $null
+    if ($proc.PSObject.Properties['ExitCode']) {
+        try { $exitCode = $proc.ExitCode } catch {}
+    }
+
+    $script:UsageLoginError = $false
+    if ($errLine) {
+        $script:UsageError      = $errLine
+        $script:UsageLoginError = ($errLine -match '(?i)not logged in|please run /?login|auth login')
+    } elseif ($text -match '(?m)^Estimated cost:') {
+        $script:UsageError      = T 'err.usageCost'
+        $script:UsageLoginError = $true
+    } elseif ($outLine) {
+        $script:UsageError      = $outLine
+        $script:UsageLoginError = ($outLine -match '(?i)not logged in|please run /?login|auth login')
+    } elseif ($null -ne $exitCode -and $exitCode -ne 0) {
+        $script:UsageError = (T 'err.usageExit') -f $exitCode
+    } else {
+        $script:UsageError = T 'noData'
     }
 }
 

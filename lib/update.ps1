@@ -64,6 +64,12 @@ function Set-Period($p, $main, $extra) {
 function Update-Widget {
     Sync-Config
 
+    if ($script:LoginProc -and $script:LoginProc.HasExited) {
+        $script:LoginProc = $null
+        $script:UsageTry  = [datetime]::MinValue
+        $script:AuthTry   = [datetime]::MinValue
+    }
+
     Collect-UsageProbe
     # Count from the last attempt, not success: if /usage doesn't answer, don't hammer it every tick.
     if (([datetime]::Now - $script:UsageTry).TotalSeconds -ge [double]$script:Cfg.usageIntervalSeconds) {
@@ -115,10 +121,28 @@ function Update-Widget {
         $UI.PctText.Text       = '--'
         $UI.PctText.Foreground = New-Brush $Palette.dead.Wpf
         $UI.BarSession.Width   = 0
-        if ($script:UsageAt -eq [datetime]::MinValue) { $UI.LineReset.Text = T 'loading' }
-        else                                          { $UI.LineReset.Text = T 'noData' }
+        if ($script:UsageError) {
+            $UI.LineReset.Text       = $script:UsageError
+            $UI.LineReset.Foreground = New-Brush $Palette.crit.Wpf
+            $UI.LineReset.ToolTip    = $script:UsageError
+        } elseif ($script:UsageAt -eq [datetime]::MinValue) {
+            $UI.LineReset.Text       = T 'loading'
+            $UI.LineReset.Foreground = New-Brush '#FFD4D4D8'
+            $UI.LineReset.ToolTip    = $null
+        } else {
+            $UI.LineReset.Text       = T 'noData'
+            $UI.LineReset.Foreground = New-Brush '#FFD4D4D8'
+            $UI.LineReset.ToolTip    = $null
+        }
+        $UI.BtnLogin.Visibility = $(if ($script:UsageLoginError) { 'Visible' } else { 'Collapsed' })
+        if ($script:UsageLoginError) {
+            $UI.BtnLoginText.Text = T 'btn.login'
+            $UI.BtnLogin.ToolTip  = T 'tip.login'
+        }
         Set-TrayIcon '--' $Palette.dead.Drawing
-        $notify.Text = T 'tray.noData'
+        $trayMsg = $(if ($script:UsageError) { "$($script:UsageError)" } else { T 'tray.noData' })
+        if ($trayMsg.Length -gt 63) { $trayMsg = $trayMsg.Substring(0, 60) + '...' }
+        $notify.Text = $trayMsg
     } else {
         $pct   = [int]$main.pct
         $level = Get-Level $pct
@@ -128,6 +152,9 @@ function Update-Widget {
         $UI.PctText.Foreground    = $brush
         $UI.BarSession.Background = $brush
         $UI.BarSession.Width      = [math]::Max(0, ([math]::Min(100, $pct) / 100.0) * $BarWidth)
+        $UI.LineReset.Foreground  = New-Brush '#FFD4D4D8'
+        $UI.LineReset.ToolTip     = $null
+        $UI.BtnLogin.Visibility   = 'Collapsed'
 
         $resetSpan = $null
         if ($main.reset) { $resetSpan = Format-Span $main.reset }

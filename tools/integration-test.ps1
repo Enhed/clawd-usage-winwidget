@@ -31,6 +31,7 @@ function Read-Function([string]$file, [string]$name) {
 . (Read-Function 'lib\usage.ps1' 'Get-Limits')
 . (Read-Function 'lib\usage.ps1' 'Parse-Period')
 . (Read-Function 'lib\usage.ps1' 'Parse-ResetStamp')
+. (Read-Function 'lib\usage.ps1' 'Read-SharedText')
 . (Read-Function 'lib\usage.ps1' 'Collect-UsageProbe')
 . (Read-Function 'lib\format.ps1' 'Get-Level')
 . (Read-Function 'lib\format.ps1' 'Format-ResetClock')
@@ -109,6 +110,24 @@ Last 24h: 24 requests, 3 sessions
     Check 'Format-ResetClock formats later day' ((Format-ResetClock (Parse-ResetStamp 'Oct 31, 6am')) -eq 'Sat 06:00')
     $script:Cfg.language = 'es'
     Check 'Format-ResetClock Spanish tomorrow' ((Format-ResetClock $stamp) -eq 'mañana 14:29')
+
+    $script:Cfg.language = 'en'
+    $script:UsageError = $null
+    $script:UsageLoginError = $false
+    $costFixture = "Estimated cost:        `$0.0000`r`nUsage:                 0 input, 0 output"
+    [System.IO.File]::WriteAllText($script:UsageFile, $costFixture,
+        (New-Object System.Text.UTF8Encoding $false))
+    $script:UsageProc = [pscustomobject]@{ HasExited = $true }
+    Collect-UsageProbe
+    Check 'cost-only usage output sets UsageError' ($script:UsageError -eq (T 'err.usageCost'))
+    Check 'cost-only usage output sets UsageLoginError' ($script:UsageLoginError -eq $true)
+
+    [System.IO.File]::WriteAllText($script:UsageFile, $fixture,
+        (New-Object System.Text.UTF8Encoding $false))
+    $script:UsageProc = [pscustomobject]@{ HasExited = $true }
+    Collect-UsageProbe
+    Check 'valid usage output clears UsageError' ($null -eq $script:UsageError)
+    Check 'valid usage output clears UsageLoginError' ($script:UsageLoginError -eq $false)
 } finally {
     Remove-Item -LiteralPath $script:UsageFile -Force -ErrorAction SilentlyContinue
     Remove-Item Function:\Get-Date

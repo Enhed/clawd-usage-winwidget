@@ -79,6 +79,12 @@ $UI.StatusRow.add_MouseLeftButtonDown({
     $e.Handled = $true
     Start-Process $StatusUrl
 })
+$UI.BtnLogin.add_MouseLeftButtonDown({
+    param($s, $e)
+    $e.Handled = $true
+    Start-ClaudeLogin
+    if ($script:LoginProc -and -not $kick.IsEnabled) { $kick.Start() }
+})
 $UI.BtnExit.add_MouseLeftButtonDown({
     param($s, $e)
     $e.Handled = $true
@@ -101,8 +107,20 @@ $timer.Start()
 # The /usage reply arrives in a couple of seconds - after start and a manual refresh
 # pick it up before the full tick.
 $kick = New-Object System.Windows.Threading.DispatcherTimer
-$kick.Interval = [TimeSpan]::FromSeconds(1)
+$kick.Interval = [TimeSpan]::FromMilliseconds(500)
 $kick.add_Tick({
+    if ($script:LoginProc) {
+        if (-not $script:LoginProc.HasExited) { return }
+        $script:LoginProc       = $null
+        $script:UsageError      = $null
+        $script:UsageLoginError = $false
+        $script:UsageTry        = [datetime]::MinValue
+        $script:AuthTry         = [datetime]::MinValue
+        Start-UsageProbe
+        if ($script:Cfg.showAccount) { Start-AuthProbe }
+        try { Update-Widget } catch {}
+        return
+    }
     Collect-UsageProbe
     if (-not $script:UsageProc) {
         $kick.Stop()
