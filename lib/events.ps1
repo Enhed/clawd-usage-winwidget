@@ -111,13 +111,6 @@ $kick.Interval = [TimeSpan]::FromMilliseconds(500)
 $kick.add_Tick({
     if ($script:LoginProc) {
         if (-not $script:LoginProc.HasExited) { return }
-        $script:LoginProc       = $null
-        $script:UsageError      = $null
-        $script:UsageLoginError = $false
-        $script:UsageTry        = [datetime]::MinValue
-        $script:AuthTry         = [datetime]::MinValue
-        Start-UsageProbe
-        if ($script:Cfg.showAccount) { Start-AuthProbe }
         try { Update-Widget } catch {}
         return
     }

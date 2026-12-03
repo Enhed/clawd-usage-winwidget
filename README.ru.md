@@ -18,7 +18,9 @@
 
 ## Запуск
 
-Нужны Windows 10/11 и установленный, залогиненный [Claude Code](https://docs.claude.com/en/docs/claude-code).
+Нужны Windows 10/11 и установленный [Claude Code](https://docs.claude.com/en/docs/claude-code).
+Если Claude Code запрашивает авторизацию, нажмите **«Войти»** в виджете. Он запустит
+`claude auth login` и обновит данные после завершения команды.
 
 ```powershell
 git clone https://github.com/Enhed/clawd-usage-winwidget.git

@@ -29,9 +29,10 @@ function Start-UsageProbe {
         $script:UsageProc = Start-Process -FilePath $script:ClaudeExe `
             -ArgumentList '-p','/usage','--output-format','text','--no-session-persistence' `
             -RedirectStandardOutput $script:UsageFile -RedirectStandardError $script:UsageErrFile `
-            -NoNewWindow -PassThru
+            -NoNewWindow -PassThru -ErrorAction Stop
     } catch {
         $script:UsageProc       = $null
+        $script:Usage           = $null
         $script:UsageError      = $_.Exception.Message
         $script:UsageLoginError = $false
     }
@@ -160,24 +161,31 @@ function Collect-UsageProbe {
         return
     }
 
-    $errLine = @($errText -split '\r?\n' | ForEach-Object { $_.Trim() } |
-        Where-Object { $_ -and $_ -notmatch '^Warning:\s*no stdin data received' }) | Select-Object -First 1
-    $outLine = @($text -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) | Select-Object -First 1
+    $script:Usage = $null
+    $errLines = @($errText -split '\r?\n' | ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -and $_ -notmatch '^Warning:\s*no stdin data received' })
+    $outLines = @($text -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $authLine = ($errLines + $outLines) |
+        Where-Object { $_ -match 'not logged in|please run /?login|auth login' } | Select-Object -First 1
+    $errLine = $errLines | Where-Object { $_ -notmatch '^Warning:' } | Select-Object -First 1
     $exitCode = $null
     if ($proc.PSObject.Properties['ExitCode']) {
         try { $exitCode = $proc.ExitCode } catch {}
     }
 
     $script:UsageLoginError = $false
-    if ($errLine) {
-        $script:UsageError      = $errLine
-        $script:UsageLoginError = ($errLine -match '(?i)not logged in|please run /?login|auth login')
+    if ($authLine) {
+        $script:UsageError      = $authLine
+        $script:UsageLoginError = $true
+    } elseif ($errLine) {
+        $script:UsageError = $errLine
     } elseif ($text -match '(?m)^Estimated cost:') {
         $script:UsageError      = T 'err.usageCost'
         $script:UsageLoginError = $true
-    } elseif ($outLine) {
-        $script:UsageError      = $outLine
-        $script:UsageLoginError = ($outLine -match '(?i)not logged in|please run /?login|auth login')
+    } elseif ($errLines.Count) {
+        $script:UsageError = $errLines[0]
+    } elseif ($outLines.Count) {
+        $script:UsageError = $outLines[0]
     } elseif ($null -ne $exitCode -and $exitCode -ne 0) {
         $script:UsageError = (T 'err.usageExit') -f $exitCode
     } else {

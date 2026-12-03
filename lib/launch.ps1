@@ -130,7 +130,7 @@ function Start-JobProcess([string]$exe, [string[]]$argv, [string]$dir, [string]$
 # and, when elevated with jobsNoAdmin, must run under the desktop user's token.
 function Start-VisibleUserProcess([string]$exe, [string[]]$argv, [string]$dir) {
     if (-not (Test-JobsNoAdmin)) {
-        $splat = @{ FilePath = $exe; WorkingDirectory = $dir; PassThru = $true }
+        $splat = @{ FilePath = $exe; WorkingDirectory = $dir; PassThru = $true; ErrorAction = 'Stop' }
         if ($argv) { $splat.ArgumentList = $argv }
         $p = Start-Process @splat
         [void]$p.Handle
